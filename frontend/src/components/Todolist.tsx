@@ -1,52 +1,52 @@
-
 import React, { useEffect, useState } from 'react';
-import { addTodo, deleteTodo, Todo} from '../services/todoService';
-import { Card, Button, Container, Row, Col, Form } from 'react-bootstrap';
-import axios from "axios";
+import { addTodo, deleteTodo, getTodos, updateTodo, Todo, TodoStatus } from '../services/todoService';
+import { Alert, Card, Button, Container, Row, Col, Form } from 'react-bootstrap';
+import { Translation } from '../i18n';
 
-const TodoList: React.FC = () => {
+const statusOptions: TodoStatus[] = ['OPEN', 'IN_PROGRESS', 'DONE'];
+
+const TodoList: React.FC<{ t: Translation }> = ({ t }) => {
     const [todos, setTodos] = useState<Todo[]>([]);
     const [newTodo, setNewTodo] = useState<string>('');
     const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
     const [editText, setEditText] = useState<string>('');
-    const [status, setStatus] = useState<string>("");
+    const [status, setStatus] = useState<TodoStatus>('OPEN');
+    const [loadError, setLoadError] = useState<boolean>(false);
 
     useEffect(() => {
         loadTodos();
     }, []);
 
     const loadTodos = async () => {
-        const response = await axios.get("/api/todo");
-        setTodos(response.data);
-    };
-
-    // Handle status change outside the edit form
-    const handleStatusChange = async (todo: Todo, newStatus: string) => {
-        await axios.put(`/api/todo/${todo.id}`, { ...todo, status: newStatus });
-        loadTodos(); // Refresh the todos after updating
+        try {
+            setTodos(await getTodos());
+            setLoadError(false);
+        } catch {
+            setLoadError(true);
+        }
     };
 
     const handleEdit = (todo: Todo) => {
-        setEditingTodoId(todo.id);  // Start editing mode
-        setEditText(todo.description);  // Populate the text to edit
-        setStatus(todo.status);  // Set the current status in the state
+        setEditingTodoId(todo.id);
+        setEditText(todo.description);
+        setStatus(todo.status ?? 'OPEN');
     };
 
     const handleSaveEdit = async (todo: Todo) => {
-        await axios.put(`/api/todo/${todo.id}`, { ...todo, description: editText, status});
-        handleStatusChange(todo, status);
+        await updateTodo({ ...todo, description: editText, status });
         setEditingTodoId(null);
-        setEditText("");
+        setEditText('');
         loadTodos();
     };
 
     const handleCancelEdit = () => {
-        setEditingTodoId(null);  // Exit edit mode without saving
+        setEditingTodoId(null);
     };
 
-    const handleAddTodo = async () => {
+    const handleAddTodo = async (event: React.FormEvent) => {
+        event.preventDefault();
         if (newTodo.trim() !== '') {
-            await addTodo(newTodo);
+            await addTodo(newTodo.trim());
             setNewTodo('');
             loadTodos();
         }
@@ -58,23 +58,29 @@ const TodoList: React.FC = () => {
     };
 
     return (
-        <Container className="mt-5">
-            <h1 className="text-center mb-4">Todo List</h1>
+        <Container className="mt-5" id="todos">
+            <h1 className="text-center mb-4">{t.title}</h1>
 
-            {/* Add New Todo Form */}
-            <Form className="mb-4">
-                <Form.Group className="mb-3" controlId="formBasicEmail">
+            {loadError && <Alert variant="warning">{t.loadError}</Alert>}
+
+            <Form className="mb-4" onSubmit={handleAddTodo}>
+                <Form.Group className="mb-3" controlId="newTodo">
                     <Form.Control
                         type="text"
-                        placeholder="Add a new task"
+                        placeholder={t.placeholder}
                         value={newTodo}
                         onChange={(e) => setNewTodo(e.target.value)}
                     />
                 </Form.Group>
-                <Button variant="primary" onClick={handleAddTodo}>
-                    Add Todo
+                <Button variant="primary" type="submit">
+                    {t.addTodo}
                 </Button>
             </Form>
+
+            {!loadError && todos.length === 0 && (
+                <p className="text-center text-muted">{t.empty}</p>
+            )}
+
             <Row>
                 {todos.map((todo) => (
                     <Col key={todo.id} md={4} className="mb-3">
@@ -82,51 +88,52 @@ const TodoList: React.FC = () => {
                             <Card.Body>
                                 {editingTodoId === todo.id ? (
                                     <>
-                                        {/* Edit Mode */}
                                         <input
                                             value={editText}
                                             onChange={(e) => setEditText(e.target.value)}
                                         />
-                                        <select value={status}
-                                            onChange={(e) => setStatus(e.target.value)}
+                                        <select
+                                            value={status}
+                                            onChange={(e) => setStatus(e.target.value as TodoStatus)}
                                         >
-                                            <option value="PENDING">Pending</option>
-                                            <option value="IN_PROGRESS">In Progress</option>
-                                            <option value="COMPLETED">Completed</option>
+                                            {statusOptions.map((option) => (
+                                                <option key={option} value={option}>
+                                                    {t.statuses[option]}
+                                                </option>
+                                            ))}
                                         </select>
                                         <Button
                                             className="mt-2" variant="primary"
                                             onClick={() => handleSaveEdit(todo)}
                                         >
-                                            Save
+                                            {t.save}
                                         </Button>
                                         <Button
                                             className="mt-2" variant="secondary"
                                             onClick={handleCancelEdit}
                                         >
-                                            Cancel
+                                            {t.cancel}
                                         </Button>
                                     </>
                                 ) : (
                                     <>
-                                        {/* Normal Display Mode */}
                                         <Card.Title>{todo.description}</Card.Title>
                                         <Card.Text>
-                                            <p>Status: {todo.status ||"PENDING"}</p>
+                                            {t.status}: {t.statuses[todo.status ?? 'OPEN']}
                                         </Card.Text>
                                         <Button
                                             variant="danger"
                                             className="ms-2"
                                             onClick={() => handleDeleteTodo(todo.id)}
                                         >
-                                            Delete
+                                            {t.delete}
                                         </Button>
                                         <Button
                                             variant="secondary"
                                             className="ms-2"
                                             onClick={() => handleEdit(todo)}
                                         >
-                                            Edit
+                                            {t.edit}
                                         </Button>
                                     </>
                                 )}
