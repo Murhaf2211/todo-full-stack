@@ -5,7 +5,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/todo")
@@ -28,13 +27,14 @@ class TodoController {
     }
 
     @GetMapping("{id}")
-    Optional<Todo> getTodoById(@PathVariable String id) {
-        return todoService.getById(id);
+    Todo getTodoById(@PathVariable String id) {
+        return todoService.getById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Todo not found"));
     }
 
     @PutMapping("/{id}")
     Todo updateTodo(@PathVariable String id, @RequestBody Todo updateTodo) {
-        if (!updateTodo.id().equals(id)) {
+        if (!id.equals(updateTodo.id())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The id in the url does not match the request body's id");
         }
         return todoService.updateTodo(id,updateTodo);
